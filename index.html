@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIB Training Portal</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--c:#00e5ff}
+  body{background:radial-gradient(ellipse at top,#0a2228 0%,#05090a 60%);color:#cfd8dc;font-family:Inter,'Segoe UI',Arial,sans-serif;min-height:100vh;overflow-x:hidden}
+  canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+  main{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:48px 20px 32px}
+  header{text-align:center;margin-bottom:30px}
+  .brand{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+  .badge{width:64px;height:64px;filter:drop-shadow(0 0 14px var(--c));animation:float 3.5s ease-in-out infinite}
+  h1{color:var(--c);font-size:clamp(28px,6vw,42px);font-weight:800;text-shadow:0 0 24px rgba(0,229,255,.55)}
+  .by{margin-top:10px;font-size:14px;color:#7d8a8f}
+  .by b{color:#c9d4d8;font-family:Georgia,serif}
+  #search{width:100%;padding:13px 18px;margin-bottom:10px;border-radius:12px;border:1px solid rgba(0,229,255,.22);background:rgba(255,255,255,.03);color:#fff;font-size:15px;outline:none}
+  #search:focus{border-color:var(--c);box-shadow:0 0 18px rgba(0,229,255,.25)}
+  .card{display:flex;align-items:center;gap:18px;margin-top:16px;padding:18px 20px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(0,229,255,.18);border-left:4px solid var(--c);backdrop-filter:blur(6px);transition:.25s;animation:rise .6s both}
+  .card:hover{transform:translateY(-3px) scale(1.01);background:rgba(0,229,255,.07);box-shadow:0 8px 30px rgba(0,229,255,.18)}
+  .num{font-size:13px;color:#5f7378;font-weight:700;min-width:22px}
+  .info{flex:1}
+  .info h2{color:var(--c);font-size:17px}
+  .info p{font-size:13px;color:#7d8a8f;margin-top:4px}
+  button{cursor:pointer;border-radius:8px;border:1px solid rgba(0,229,255,.45);background:rgba(0,229,255,.1);color:#e6fbff;font-weight:700;font-size:12px;padding:9px 14px;white-space:nowrap;transition:.2s}
+  button:hover:not(:disabled){background:var(--c);color:#001417}
+  button:disabled{cursor:default;opacity:.45;border-color:#445;background:transparent}
+  footer{text-align:center;margin-top:44px;font-size:12px;color:#66757a}
+  #empty{display:none;text-align:center;margin-top:28px;color:#7d8a8f}
+  #modal{display:none;position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.88);align-items:center;justify-content:center;padding:20px}
+  .box{width:min(900px,100%)}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .top h3{color:var(--c)}
+  .top a{color:#9fb4ba;font-size:13px;margin-left:auto}
+  iframe{width:100%;aspect-ratio:16/9;border:1px solid var(--c);border-radius:12px;background:#000}
+  @keyframes float{50%{transform:translateY(-6px)}}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main>
+  <header>
+    <div class="brand">
+      <svg class="badge" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 3 56 12v18c0 16-10 26-24 31C18 56 8 46 8 30V12z" fill="#0b1416" stroke="#d4a937" stroke-width="3"/>
+        <path d="m32 11 3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6-4.500-4 6-1z" fill="#d4a937"/>
+        <text x="32" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Arial">FIB</text>
+      </svg>
+      <h1 id="title"></h1>
+    </div>
+    <p class="by">Made By <b id="author"></b></p>
+  </header>
+  <input id="search" type="search" placeholder="Search training..." aria-label="Search training">
+  <div id="list"></div>
+  <p id="empty">No training found.</p>
+  <footer>🎥 All credits belong to the original video creators.</footer>
+</main>
+
+<div id="modal">
+  <div class="box">
+    <div class="top"><h3 id="mTitle"></h3><a id="mOpen" target="_blank" rel="noopener">Open in new tab</a><button id="close">Close ✕</button></div>
+    <iframe id="player" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+  </div>
+</div>
+
+<script>
+/* ========= EDIT HERE ========= */
+const SITE_TITLE = "FIB Training Portal";
+const AUTHOR = "Your Name";
+const TRAININGS = [
+  // Paste a YouTube or Google Drive video link between the quotes after url:
+  { title: "FIB Tour",               desc: "Get to know the headquarters.",        url: "" },
+  { title: "On and Off Duty",        desc: "How to start and end your shift.",     url: "" },
+  { title: "Vehicle Fine Training",  desc: "Issuing vehicle fines correctly.",     url: "" },
+  { title: "Towing Training",        desc: "When and how to tow a vehicle.",       url: "" },
+  { title: "How to Make an Arrest",  desc: "Arrest procedure, step by step.",      url: "" }
+];
+/* ============================= */
+
+const $ = id => document.getElementById(id);
+$("title").textContent = SITE_TITLE;
+$("author").textContent = AUTHOR;
+document.title = SITE_TITLE;
+
+function embedUrl(u){
+  let m = u.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/);
+  if (m && /youtu/.test(u)) return "https://www.youtube.com/embed/" + m[1] + "?autoplay=1";
+  m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/);
+  if (m) return "https://drive.google.com/file/d/" + m[1] + "/preview";
+  return null;
+}
+
+TRAININGS.forEach((t, i) => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.style.animationDelay = i * .1 + "s";
+  card.innerHTML = '<span class="num"></span><div class="info"><h2></h2><p></p></div><button></button>';
+  card.querySelector(".num").textContent = String(i + 1).padStart(2, "0");
+  card.querySelector("h2").textContent = t.title;
+  card.querySelector("p").textContent = t.desc;
+  const b = card.querySelector("button");
+  b.textContent = t.url ? "▶ Watch" : "Coming Soon";
+  b.disabled = !t.url;
+  b.onclick = () => {
+    const src = embedUrl(t.url);
+    if (!src) return window.open(t.url, "_blank", "noopener");
+    $("mTitle").textContent = t.title;
+    $("mOpen").href = t.url;
+    $("player").src = src;
+    $("modal").style.display = "flex";
+  };
+  $("list").appendChild(card);
+});
+
+$("search").oninput = e => {
+  const q = e.target.value.toLowerCase();
+  let shown = 0;
+  document.querySelectorAll(".card").forEach(c => {
+    const ok = c.querySelector(".info").textContent.toLowerCase().includes(q);
+    c.style.display = ok ? "flex" : "none";
+    if (ok) shown++;
+  });
+  $("empty").style.display = shown ? "none" : "block";
+};
+
+function closeModal(){ $("modal").style.display = "none"; $("player").src = "about:blank"; }
+$("close").onclick = closeModal;
+$("modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+/* glowing particles */
+const cv = $("bg"), x = cv.getContext("2d");
+let dots = [];
+function size(){
+  cv.width = innerWidth; cv.height = innerHeight;
+  dots = Array.from({length: 45}, () => ({
+    x: Math.random()*cv.width, y: Math.random()*cv.height,
+    r: Math.random()*3+1, vx: (Math.random()-.5)*.35, vy: (Math.random()-.5)*.35
+  }));
+}
+function draw(){
+  x.clearRect(0,0,cv.width,cv.height);
+  x.fillStyle = "rgba(0,229,255,.35)"; x.shadowColor = "#00e5ff"; x.shadowBlur = 14;
+  dots.forEach(d => {
+    d.x = (d.x + d.vx + cv.width) % cv.width;
+    d.y = (d.y + d.vy + cv.height) % cv.height;
+    x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill();
+  });
+  requestAnimationFrame(draw);
+}
+addEventListener("resize", size);
+size(); draw();
+</script>
+</body>
+</html>
